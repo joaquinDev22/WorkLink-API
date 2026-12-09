@@ -23,11 +23,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * Tests de integración contra MySQL real (base bd_proyecto_final_test, copia de la de demo).
+ * En CI la URL llega por la variable TEST_DATASOURCE_URL (MySQL del pipeline).
  * Cada test corre en una transacción que se revierte al final: la base no queda modificada.
  * Mercado Pago se mockea para no llamar a la API externa.
  */
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:mysql://localhost:3306/bd_proyecto_final_test?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8"
+        "spring.datasource.url=${TEST_DATASOURCE_URL:jdbc:mysql://localhost:3306/bd_proyecto_final_test?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8}"
 })
 @AutoConfigureMockMvc
 @Transactional
