@@ -4,6 +4,13 @@ import com.example.Proyecto_Final_Progra3.api.ApiTestBase;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.DefaultTransactionDefinition;
+import com.example.Proyecto_Final_Progra3.model.PerfilEntity;
+import com.example.Proyecto_Final_Progra3.model.notificacion.TipoNotificacion;
+import com.example.Proyecto_Final_Progra3.service.notificacion.INotificacionService;
 import org.springframework.http.MediaType;
 
 import java.nio.charset.StandardCharsets;
@@ -19,6 +26,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Corren contra MySQL real (bd_proyecto_final_test) y cada test se revierte al terminar.
  */
 class RequisitosTfiApiTest extends ApiTestBase {
+
+    @Autowired
+    private INotificacionService notificacionService;
+
+    @Autowired
+    private PlatformTransactionManager txManager;
 
     private String vacanteJson(String puesto, String etiquetas) {
         return """
@@ -133,6 +146,24 @@ class RequisitosTfiApiTest extends ApiTestBase {
 
             call(POSTULANTE, patch("/api/v1/notificaciones/{id}/leida", deLaEmpresa)).andExpect(status().isNotFound());
             assertEquals(Boolean.FALSE, jdbc.queryForObject("select leida from notificacion where notificacion_id=?", Boolean.class, deLaEmpresa));
+        }
+
+        @Test
+        @DisplayName("Dado un aviso que no se puede guardar, cuando se notifica, entonces no revierte la operación en curso")
+        void falloAlNotificarNoRevierteLaOperacion() throws Exception {
+            // Perfil inexistente: el INSERT viola la clave foránea
+            PerfilEntity inexistente = PerfilEntity.builder().id(999_999_999).build();
+
+            assertDoesNotThrow(() -> notificacionService.notificar(inexistente, TipoNotificacion.PAGO_ACREDITADO, "t", "m", null));
+            // Se consulta la transacción en curso (la del test) sin abrir una nueva
+            TransactionStatus enCurso = txManager.getTransaction(new DefaultTransactionDefinition());
+            assertFalse(enCurso.isRollbackOnly(), "un aviso fallido no debe marcar la transacción para rollback");
+            txManager.commit(enCurso);   // participa de la del test: no confirma nada
+
+            // La misma transacción sigue operativa: la postulación se registra y genera su aviso
+            long antes = noLeidas(EMPRESA);
+            postular(crearVacante("Dev Aislamiento", "[\"Java\"]"));
+            assertEquals(antes + 1, noLeidas(EMPRESA));
         }
 
         @Test

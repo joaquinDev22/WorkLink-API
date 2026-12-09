@@ -8,12 +8,15 @@ import com.example.Proyecto_Final_Progra3.model.notificacion.TipoNotificacion;
 import com.example.Proyecto_Final_Progra3.repository.PerfilRepository;
 import com.example.Proyecto_Final_Progra3.repository.notificacion.NotificacionRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -23,20 +26,27 @@ public class NotificacionServiceImpl implements INotificacionService {
 
     private final NotificacionRepository notificacionRepository;
     private final PerfilRepository perfilRepository;
+    private final JdbcTemplate jdbcTemplate;
 
+    /**
+     * Corre dentro de la transacción del caso de uso (la notificación se revierte si la operación se revierte),
+     * pero un fallo al guardarla NUNCA revierte la operación: un aviso no puede impedir registrar un pago o una postulación.
+     * Por eso se inserta con JDBC sobre la misma conexión (MySQL revierte solo la sentencia fallida) y no con JPA,
+     * cuyas excepciones marcan toda la transacción como rollback-only. El error se registra en el log.
+     */
     @Override
     @Transactional
     public void notificar(PerfilEntity destinatario, TipoNotificacion tipo, String titulo, String mensaje, String enlace) {
-        if (destinatario == null || !destinatario.is_active()) {
+        if (destinatario == null || !destinatario.is_active() || tipo == null) {
             return;
         }
-        notificacionRepository.save(NotificacionEntity.builder()
-                .destinatario(destinatario)
-                .tipo(tipo)
-                .titulo(recortar(titulo, 120))
-                .mensaje(recortar(mensaje, 300))
-                .enlace(recortar(enlace, 200))
-                .build());
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO notificacion (perfil_id, tipo, titulo, mensaje, enlace) VALUES (?, ?, ?, ?, ?)",
+                    destinatario.getId(), tipo.name(), recortar(titulo, 120), recortar(mensaje, 300), recortar(enlace, 200));
+        } catch (RuntimeException e) {
+            log.error("No se pudo registrar la notificación {} para el perfil {}: {}", tipo, destinatario.getId(), e.getMessage());
+        }
     }
 
     @Override
