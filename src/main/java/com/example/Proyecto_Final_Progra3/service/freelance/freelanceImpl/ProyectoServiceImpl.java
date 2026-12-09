@@ -39,6 +39,7 @@ public class ProyectoServiceImpl implements IProyectoService {
     private final EmployeeRepository employeeRepository;
     private final ProyectoMapper proyectoMapper;
     private final PostulacionProyectoRepository postulacionProyectoRepository;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     // Solo se usa desde la versión /me: el endpoint que recibía el id del dueño se eliminó (suplantación)
     private ProyectoResponseDTO crearProyecto(ProyectoRequestDTO dto) {
@@ -219,6 +220,8 @@ public class ProyectoServiceImpl implements IProyectoService {
         proyecto.setEstado(EstadoProyecto.EN_PROGRESO);
 
         ProyectoEntity guardado = proyectoRepository.save(proyecto);
+        eventPublisher.publishEvent(new com.example.Proyecto_Final_Progra3.events.PropuestaProyectoEvent(
+                propuesta.getId(), com.example.Proyecto_Final_Progra3.events.PropuestaProyectoEvent.Tipo.ACEPTADA));   // RF35
         return proyectoMapper.toDto(guardado);
     }
 }

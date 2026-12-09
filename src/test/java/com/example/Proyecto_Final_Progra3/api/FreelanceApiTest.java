@@ -193,16 +193,21 @@ class FreelanceApiTest extends ApiTestBase {
         org.mockito.Mockito.when(pago.getTransactionAmount()).thenReturn(monto);
         org.mockito.Mockito.when(mercadoPagoAdapter.consultarPagosDeOrden(46461453778L)).thenReturn(java.util.List.of(990001L));
         org.mockito.Mockito.when(mercadoPagoAdapter.consultarPago(990001L)).thenReturn(pago);
+        Integer ultimaNotificacion = id("select coalesce(max(notificacion_id), 0) from notificacion");
 
         try {
             call(null, post("/api/v1/pagos/webhook").param("topic", "merchant_order").param("id", "46461453778"))
                     .andExpect(status().isOk());
 
             org.junit.jupiter.api.Assertions.assertEquals(1, id("select count(*) from pagos where mp_payment_id='990001' and hito_id=?", hito));
+            // RF35: el freelancer recibe el aviso de pago acreditado
+            org.junit.jupiter.api.Assertions.assertEquals(1, id("select count(*) from notificacion where notificacion_id>? and perfil_id=? and tipo='PAGO_ACREDITADO'",
+                    ultimaNotificacion, freelancerPerfil));
             org.junit.jupiter.api.Assertions.assertEquals("EN_PROGRESO",
                     jdbc.queryForObject("select estado from hito_proyecto where hito_id=?", String.class, hito));
         } finally {
             jdbc.update("delete from pagos where mp_payment_id='990001'");
+            jdbc.update("delete from notificacion where notificacion_id>?", ultimaNotificacion);   // RF35: aviso de pago acreditado
             jdbc.update("update hito_proyecto set estado='PENDIENTE' where hito_id=?", hito);
         }
     }
