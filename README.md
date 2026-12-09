@@ -126,6 +126,36 @@ La API REST se expone bajo el estándar OpenAPI 3 / Swagger, versionada bajo el 
 * `PUT /api/v1/bootcamps/{id}` - Actualización de contenidos y fechas de cursado.
 * `DELETE /api/v1/bootcamps/{id}` - Cierre o baja de programa formativo.
 
+### Requisitos adicionales del TFI (RF35–RF38)
+Funcionalidades agregadas para el Trabajo Final Integrador, por fuera del alcance original de Programación IV / GDS:
+
+| RF | Funcionalidad | Endpoints |
+|---|---|---|
+| RF35 | Notificaciones in-app persistentes, generadas por eventos de dominio (postulación, cambio de estado, entrevista, propuesta, propuesta aceptada, pago acreditado) | `GET /api/v1/notificaciones/me?limite=30` · `GET /api/v1/notificaciones/me/no-leidas` · `PATCH /api/v1/notificaciones/{id}/leida` · `PATCH /api/v1/notificaciones/me/leidas` |
+| RF36 | Recomendación de vacantes por porcentaje de coincidencia de habilidades | `GET /api/v1/vacantes/recomendadas?limite=10` |
+| RF37 | Vacantes y proyectos guardados (favoritos) | `GET /api/v1/guardados/me` · `GET /api/v1/guardados/me/ids` · `PUT`/`DELETE /api/v1/guardados/vacantes/{id}` · `PUT`/`DELETE /api/v1/guardados/proyectos/{id}` |
+| RF38 | Exportación CSV de los postulantes de una vacante (con % de match, protegido contra CSV injection) | `GET /api/v1/vacantes/{vacanteId}/postulaciones/export` |
+
+Tablas nuevas: `notificacion`, `vacante_guardada`, `proyecto_guardado` (incluidas en `bd_proyecto_final.sql`; para una base existente aplicar `migracion_tfi_requisitos_extra.sql`).
+
+---
+
+## Testing e Integración Continua
+
+* **Unitarios:** `MatchHabilidadesTest`, `CsvWriterTest`.
+* **Integración (MockMvc + MySQL real, rollback por test):** `src/test/.../api/*` y `tfi/RequisitosTfiApiTest` (criterios de aceptación BDD *Dado / Cuando / Entonces* de RF35–RF38).
+* **Ejecución local:**
+  ```bash
+  # requiere la base bd_proyecto_final_test creada con bd_proyecto_final.sql + seed_demo.sql
+  JWT_SECRET=<cadena de 32+ caracteres> ./mvnw verify
+  ```
+  La URL de la base de tests se puede sobrescribir con `TEST_DATASOURCE_URL`.
+* **Pipeline GitHub Actions** (`.github/workflows/ci.yml`), en cada push y pull request:
+  1. Levanta MySQL 8 como servicio y crea `bd_proyecto_final_test` a partir del script DDL oficial + `seed_demo.sql`.
+  2. `./mvnw -B verify` con Java 21 (tests unitarios e integración); publica los reportes de Surefire.
+  3. Construye la imagen Docker.
+  4. En `main`, dispara el deploy en Render si existe el secreto `RENDER_DEPLOY_HOOK_URL`.
+
 ---
 
 ## Contexto Institucional y Autores

@@ -34,6 +34,7 @@ public class PostulacionProyectoServiceImpl implements IPostulacionProyectoServi
     private final EmployeeRepository employeeRepository;
     private final PerfilRepository perfilRepository;
     private final PostulacionProyectoMapper postulacionProyectoMapper;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Override
     @Transactional
@@ -81,6 +82,8 @@ public class PostulacionProyectoServiceImpl implements IPostulacionProyectoServi
         postulacion.setProyecto(proyecto);
 
         PostulacionProyectoEntity guardada = postulacionRepository.save(postulacion);
+        eventPublisher.publishEvent(new com.example.Proyecto_Final_Progra3.events.PropuestaProyectoEvent(
+                guardada.getId(), com.example.Proyecto_Final_Progra3.events.PropuestaProyectoEvent.Tipo.RECIBIDA));   // RF35
         return postulacionProyectoMapper.toDto(guardada);
     }
 

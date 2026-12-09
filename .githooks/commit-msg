@@ -1,0 +1,11 @@
+#!/bin/sh
+# Trazabilidad Git <-> Jira: todo commit debe referenciar una clave del proyecto WL.
+# Activar una vez por clon:  git config core.hooksPath .githooks
+msg=$(head -n1 "$1")
+case "$msg" in
+  Merge*|Revert*) exit 0 ;;
+esac
+if ! printf '%s' "$msg" | grep -Eq 'WL-[0-9]+'; then
+  echo "ERROR: el mensaje de commit debe incluir la clave de Jira (ej.: feat(WL-52): ...)." >&2
+  exit 1
+fi

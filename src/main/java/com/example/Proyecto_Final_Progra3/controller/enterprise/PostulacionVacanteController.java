@@ -7,11 +7,15 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @RestController
@@ -39,6 +43,18 @@ public class PostulacionVacanteController {
     @GetMapping
     public ResponseEntity<List<PostulacionResponseDTO>> verPostulantes(@PathVariable Integer vacanteId, Authentication authentication) {
         return ResponseEntity.ok(postulacionService.listarPostulantes(vacanteId, authentication.getName()));
+    }
+
+    @Parameter(name = "vacanteId", description = "Identificador de la vacante", example = "1")
+    @Operation(summary = "Exportar postulantes a CSV (RF38)", description = "Descarga los postulantes de la vacante en un CSV para Excel (UTF-8, separador ';') con estado y porcentaje de coincidencia de habilidades. Solo la empresa dueña o sus recruiters.")
+    @GetMapping(value = "/export", produces = "text/csv")
+    public ResponseEntity<byte[]> exportarCsv(@PathVariable Integer vacanteId, Authentication authentication) {
+        byte[] csv = postulacionService.exportarPostulantesCsv(vacanteId, authentication.getName());
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename("postulantes-vacante-" + vacanteId + ".csv").build().toString())
+                .body(csv);
     }
 
     @Parameter(name = "vacanteId", description = "Identificador de la vacante", example = "1")
