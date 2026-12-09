@@ -11,4 +11,7 @@ public interface IPostulacionVacanteService {
     List<PostulacionResponseDTO> listarPostulantes(Integer vacanteId, String username);
     List<PostulacionResponseDTO> listarTodas(String username);
     PostulacionResponseDTO cambiarEstado(Integer vacanteId, Integer postulacionId, EstadoPostulacion nuevoEstado, String username);
+
+    /** RF38: postulantes de la vacante en CSV (UTF-8 con BOM, separador ';'). */
+    byte[] exportarPostulantesCsv(Integer vacanteId, String username);
 }

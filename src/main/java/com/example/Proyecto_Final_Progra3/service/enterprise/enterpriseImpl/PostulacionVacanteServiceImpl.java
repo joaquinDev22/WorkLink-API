@@ -27,7 +27,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.example.Proyecto_Final_Progra3.util.CsvWriter;
+import com.example.Proyecto_Final_Progra3.util.MatchHabilidades;
+
 import java.io.IOException;
+import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -45,6 +51,8 @@ public class PostulacionVacanteServiceImpl implements IPostulacionVacanteService
     private final com.example.Proyecto_Final_Progra3.repository.enterprise.PortfolioRepository portfolioRepository;
     private final EntrevistaRepository entrevistaRepository;
     private final PostulacionVacanteMapper postulacionVacanteMapper;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final com.example.Proyecto_Final_Progra3.repository.employee.EmployeeHabilidadRepository employeeHabilidadRepository;
 
     @Override
     @Transactional
@@ -101,6 +109,7 @@ public class PostulacionVacanteServiceImpl implements IPostulacionVacanteService
         }
 
         PostulacionVacanteEntity guardada = postulacionRepository.save(postulacion);
+        eventPublisher.publishEvent(new com.example.Proyecto_Final_Progra3.events.PostulacionVacanteRegistradaEvent(guardada.getPostulacionVacanteId()));   // RF35
         return postulacionVacanteMapper.toDto(guardada);
     }
 
@@ -173,7 +182,37 @@ public class PostulacionVacanteServiceImpl implements IPostulacionVacanteService
 
         postulacion.setEstado(nuevoEstado);
         PostulacionVacanteEntity guardada = postulacionRepository.save(postulacion);
+        eventPublisher.publishEvent(new com.example.Proyecto_Final_Progra3.events.EstadoPostulacionCambiadoEvent(postulacionId, nuevoEstado));   // RF35
         return postulacionVacanteMapper.toDto(guardada);
+    }
+
+    @Override
+    public byte[] exportarPostulantesCsv(Integer vacanteId, String username) {
+        VacanteEntity vacante = vacanteRepository.findById(vacanteId)
+                .orElseThrow(() -> new ResourceNotFoundException("Vacante no encontrada"));
+        validarGestionVacante(vacante, username);
+
+        CsvWriter csv = new CsvWriter().fila(List.of("Candidato", "Email", "Fecha de postulación", "Estado",
+                "Coincidencia de habilidades (%)", "Habilidades coincidentes", "Habilidades faltantes", "Mensaje"));
+        List<PostulacionVacanteEntity> postulaciones = postulacionRepository.findByVacante_VacanteId(vacanteId).stream()
+                .sorted(Comparator.comparing(PostulacionVacanteEntity::getFechaPostulacion).reversed())
+                .toList();
+        for (PostulacionVacanteEntity p : postulaciones) {
+            EmployeeEntity e = p.getEmployee();
+            List<String> habilidades = employeeHabilidadRepository.findByEmployee(e).stream()
+                    .map(eh -> eh.getHabilidad().getNombreHabilidad()).toList();
+            MatchHabilidades.Resultado match = MatchHabilidades.calcular(habilidades, vacante.getEtiquetas());
+            csv.fila(Arrays.asList(
+                    e.getNombre() + " " + e.getApellido(),
+                    e.getEmail(),
+                    p.getFechaPostulacion() == null ? "" : p.getFechaPostulacion().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                    p.getEstado(),
+                    match.porcentaje(),
+                    String.join(", ", match.coincidentes()),
+                    String.join(", ", match.faltantes()),
+                    p.getMensaje()));
+        }
+        return csv.toBytes();
     }
 
     // RF19: solo la empresa dueña de la vacante o un recruiter de esa misma empresa gestionan sus postulaciones
