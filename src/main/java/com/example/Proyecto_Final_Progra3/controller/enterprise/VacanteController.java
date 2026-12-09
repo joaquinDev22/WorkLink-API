@@ -25,6 +25,14 @@ public class VacanteController {
 
     private final IVacanteService vacanteService;
     private final IPostulacionVacanteService postulacionVacanteService;
+    private final com.example.Proyecto_Final_Progra3.service.enterprise.enterpriseInterfaces.IRecomendacionVacanteService recomendacionService;
+
+    @Operation(summary = "Vacantes recomendadas (RF36)", description = "Vacantes activas a las que el postulante aún no se postuló, ordenadas por porcentaje de coincidencia entre sus habilidades y las tecnologías que pide cada vacante.")
+    @GetMapping("/recomendadas")
+    public ResponseEntity<List<com.example.Proyecto_Final_Progra3.dto.responsedto.VacanteRecomendadaResponseDTO>> recomendadas(
+            Authentication authentication, @RequestParam(defaultValue = "10") int limite) {
+        return ResponseEntity.ok(recomendacionService.recomendar(authentication.getName(), limite));
+    }
 
     @Parameter(name = "vacanteId", description = "Identificador opcional de la vacante para filtrar postulaciones", example = "1")
     @Operation(summary = "Listar postulaciones", description = "Obtiene las postulaciones asociadas a una vacante específica o todas las de la empresa/usuario autenticado.")
